@@ -91,18 +91,19 @@ text {
   </text>
 
   <!-- Red fill FIRST so it sits behind the outline -->
+  <!-- The bulb stays full at all times; only the top edge rises/falls -->
   <g clip-path="url(#tubeClip)">
     <rect id="fillRect"
-          x="110"
+          x="50"
           y="560"
-          width="140"
-          height="0"
+          width="300"
+          height="250"
           fill="url(#smoothRed)"/>
   </g>
 
   <!-- White outline on top -->
   <path d="M145 560 V145 A35 35 0 0 1 215 145 V560 A65 65 0 1 1 145 560Z"
-        fill="rgba(255,255,255,0.14)"
+        fill="none"
         stroke="#ffffff"
         stroke-width="8"
         stroke-linejoin="round"/>
@@ -313,7 +314,7 @@ function draw(s) {
   const fillY = tubeBottom - fillHeight;
 
   el('fillRect').setAttribute('y', fillY);
-  el('fillRect').setAttribute('height', fillHeight + 75);
+  el('fillRect').setAttribute('height', 810 - fillY);
 
   el('title').textContent = s.title;
   fitTitle(s.title);
