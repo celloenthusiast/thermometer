@@ -1,0 +1,496 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fundraising Control</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f4f5f7;
+  color: #171717;
+  font: 16px system-ui, sans-serif;
+}
+
+main {
+  max-width: 560px;
+  margin: 30px auto;
+  padding: 20px;
+}
+
+section {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 16px;
+}
+
+h1 {
+  font-size: 25px;
+  margin-top: 0;
+}
+
+h2 {
+  font-size: 18px;
+}
+
+label {
+  display: block;
+  margin: 12px 0 5px;
+  font-weight: 600;
+}
+
+input, button {
+  font: inherit;
+  width: 100%;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #bbb;
+}
+
+button {
+  background: #c91424;
+  color: white;
+  border: 0;
+  font-weight: 700;
+  margin-top: 12px;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: #333;
+}
+
+button:disabled {
+  opacity: .5;
+}
+
+#total {
+  font-size: 42px;
+  font-weight: 750;
+  color: #c91424;
+}
+
+#status {
+  min-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+progress {
+  width: 100%;
+  accent-color: #c91424;
+  height: 20px;
+}
+
+[hidden] {
+  display: none !important;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>Fundraising Control</h1>
+
+<p>
+  <a href="display.html" target="_blank" rel="noopener">
+    Open livestream display
+  </a>
+</p>
+
+<section id="login">
+  <label for="pin">Operator PIN</label>
+
+  <input id="pin"
+         type="password"
+         autocomplete="off">
+
+  <button id="unlock" onclick="login()">
+    Unlock Controls
+  </button>
+</section>
+
+<div id="panel" hidden>
+
+  <section>
+    <div id="campaign"></div>
+    <div id="total">—</div>
+    <div id="summary"></div>
+    <progress id="bar" max="100" value="0"></progress>
+  </section>
+
+  <section>
+    <h2>Add a Donation</h2>
+
+    <label for="delta">Donation Amount ($)</label>
+
+    <input id="delta"
+           type="number"
+           min="0.01"
+           step="0.01"
+           inputmode="decimal">
+
+    <button onclick="save('add')">
+      Add to Total
+    </button>
+  </section>
+
+  <section>
+    <h2>Set Total and Goal</h2>
+
+    <label for="title">Campaign Title</label>
+    <input id="title" maxlength="100">
+
+    <label for="amount">Total Raised ($)</label>
+    <input id="amount"
+           type="number"
+           min="0"
+           step="0.01">
+
+    <label for="goal">Goal ($)</label>
+    <input id="goal"
+           type="number"
+           min="0.01"
+           step="0.01">
+
+    <button onclick="save('set')">
+      Save Total and Goal
+    </button>
+
+    <button class="secondary" onclick="refreshForm()">
+      Reload Latest Values
+    </button>
+  </section>
+
+  <button class="secondary" onclick="location.reload()">
+    Lock Controls
+  </button>
+
+</div>
+
+<p id="status" role="status"></p>
+
+</main>
+
+<script>
+
+const API_URL = 'https://script.google.com/macros/s/AKfycbwutOZp5GTkF82XQ8ZiZlIfuHiuCqgMlt-1asbBtYWfovodzQQVOVV4VaJiQDiB7VnIzQ/exec';
+
+let bridgeWindow;
+let bridgeOrigin;
+let seq = 0;
+
+const pending = new Map();
+
+let readyResolve;
+
+const ready = new Promise(r => readyResolve = r);
+
+window.addEventListener('message', e => {
+
+  if (
+    !/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|google\.com)$/.test(e.origin)
+  ) return;
+
+  const d = e.data;
+
+  if (!d) return;
+
+  if (d.channel === 'thermo-ready' && !bridgeWindow) {
+    bridgeWindow = e.source;
+    bridgeOrigin = e.origin;
+    readyResolve();
+    return;
+  }
+
+  if (
+    e.source !== bridgeWindow ||
+    e.origin !== bridgeOrigin ||
+    d.channel !== 'thermo-response'
+  ) return;
+
+  const p = pending.get(d.id);
+
+  if (!p) return;
+
+  pending.delete(d.id);
+  clearTimeout(p.timer);
+
+  d.ok
+    ? p.resolve(d.value)
+    : p.reject(new Error(d.value));
+
+});
+
+function call(method, args) {
+
+  return new Promise((resolve, reject) => {
+
+    const id = ++seq;
+
+    const timer = setTimeout(() => {
+      pending.delete(id);
+
+      reject(new Error(
+        'Connection timed out. Check deployment and current total before retrying.'
+      ));
+    }, 20000);
+
+    pending.set(id, { resolve, reject, timer });
+
+    ready.then(() => {
+
+      if (pending.has(id)) {
+
+        bridgeWindow.postMessage({
+          channel: 'thermo-request',
+          id,
+          method,
+          args
+        }, bridgeOrigin);
+
+      }
+
+    });
+
+  });
+
+}
+
+const google = {
+  script: {
+    get run() {
+
+      let ok = () => {};
+      let fail = () => {};
+
+      const chain = {
+        withSuccessHandler(f) {
+          ok = f;
+          return chain;
+        },
+        withFailureHandler(f) {
+          fail = f;
+          return chain;
+        }
+      };
+
+      for (const m of [
+        'getState',
+        'unlock',
+        'updateState'
+      ]) {
+        chain[m] = (...args) =>
+          call(m, args).then(ok, fail);
+      }
+
+      return chain;
+    }
+  }
+};
+
+const frame = document.createElement('iframe');
+
+frame.style.cssText =
+  'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0';
+
+frame.setAttribute('aria-hidden', 'true');
+frame.tabIndex = -1;
+
+if (API_URL.startsWith('https://script.google.com/')) {
+  frame.src = API_URL;
+}
+
+document.body.append(frame);
+
+</script>
+
+<script>
+
+const el = id => document.getElementById(id);
+
+const money = n => n.toLocaleString('en-US', {
+  style: 'currency',
+  currency: 'USD'
+});
+
+let pin = '';
+let latest = null;
+let editRevision = -1;
+let busy = false;
+
+function status(t) {
+  el('status').textContent = t;
+}
+
+function setBusy(v) {
+  busy = v;
+
+  document.querySelectorAll('button')
+    .forEach(b => b.disabled = v);
+}
+
+function render(s, form = false) {
+
+  latest = s;
+
+  el('campaign').textContent = s.title;
+  el('total').textContent = money(s.amount);
+
+  el('summary').textContent =
+    money(s.goal) + ' goal · ' +
+    (100 * s.amount / s.goal).toFixed(1) + '%';
+
+  el('bar').value =
+    Math.min(100, 100 * s.amount / s.goal);
+
+  if (form) {
+    el('title').value = s.title;
+    el('amount').value = s.amount;
+    el('goal').value = s.goal;
+    editRevision = s.revision;
+  }
+
+}
+
+function login() {
+
+  if (busy) return;
+
+  pin = el('pin').value;
+
+  setBusy(true);
+  status('Connecting…');
+
+  google.script.run
+
+    .withSuccessHandler(s => {
+
+      setBusy(false);
+
+      el('login').hidden = true;
+      el('panel').hidden = false;
+      el('pin').value = '';
+
+      render(s, true);
+      status('Connected');
+
+      poll();
+
+    })
+
+    .withFailureHandler(e => {
+
+      setBusy(false);
+      pin = '';
+      status(e.message);
+
+    })
+
+    .unlock(pin);
+
+}
+
+function poll() {
+
+  google.script.run
+
+    .withSuccessHandler(s => {
+
+      if (!latest || s.revision >= latest.revision) {
+        render(s);
+      }
+
+      setTimeout(poll, 4000);
+
+    })
+
+    .withFailureHandler(() => {
+      setTimeout(poll, 6000);
+    })
+
+    .getState();
+
+}
+
+function refreshForm() {
+
+  if (latest) {
+    render(latest, true);
+    status('Loaded latest values.');
+  }
+
+}
+
+function save(mode) {
+
+  if (busy) return;
+
+  const field = mode === 'add'
+    ? 'delta'
+    : 'amount';
+
+  if (
+    el(field).value.trim() === '' ||
+    (mode === 'set' && el('goal').value.trim() === '')
+  ) {
+    status('Enter an amount and goal.');
+    return;
+  }
+
+  const req = {
+    mode,
+    amount: Number(el(field).value),
+    goal: Number(el('goal').value),
+    title: el('title').value,
+    revision: editRevision
+  };
+
+  setBusy(true);
+  status('Saving…');
+
+  google.script.run
+
+    .withSuccessHandler(s => {
+
+      setBusy(false);
+      render(s, true);
+
+      if (mode === 'add') {
+        el('delta').value = '';
+      }
+
+      status('Saved. Display will update automatically.');
+
+    })
+
+    .withFailureHandler(e => {
+
+      setBusy(false);
+
+      status(
+        e.message +
+        ' If a connection failed, check the total before retrying.'
+      );
+
+    })
+
+    .updateState(pin, req);
+
+}
+
+el('pin').addEventListener('keydown', e => {
+  if (e.key === 'Enter') login();
+});
+
+</script>
+</body>
+</html>
