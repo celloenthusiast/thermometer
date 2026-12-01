@@ -1,10 +1,13 @@
-
 <!DOCTYPE html>
 <html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fundraising Thermometer</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
 
 <style>
 * {
@@ -20,7 +23,7 @@ html, body {
 }
 
 body {
-  font-family: Arial, sans-serif;
+  font-family: 'Poppins', Arial, sans-serif;
   color: white;
 }
 
@@ -40,152 +43,135 @@ svg {
 }
 
 text {
-  paint-order: stroke;
-  stroke: #171717;
-  stroke-width: 3px;
-  stroke-linejoin: round;
-  font-weight: 700;
-  fill: white;
+  fill: #ffffff;
+  font-weight: 600;
 }
 
-#fill {
-  transition: y 1s ease, height 1s ease;
-}
-
-#bulb {
-  transition: fill .5s;
+#fillRect,
+#fillBulb,
+#fillNeck {
+  transition:
+    y 1s ease,
+    height 1s ease,
+    cy 1s ease,
+    r 1s ease;
 }
 </style>
-
 </head>
 
 <body>
-
 <main>
-
 <svg viewBox="0 0 400 760"
      xmlns="http://www.w3.org/2000/svg"
      aria-label="Fundraising thermometer">
 
   <defs>
-
-    <linearGradient id="red">
-      <stop stop-color="#ff5555"/>
-      <stop offset=".55" stop-color="#ed151e"/>
-      <stop offset="1" stop-color="#a90010"/>
-    </linearGradient>
-
-    <clipPath id="tube">
-      <path d="M140 550 V140 A40 40 0 0 1 220 140 V550 A73 73 0 1 1 140 550Z"/>
+    <clipPath id="tubeClip">
+      <path d="M145 540 V145 A35 35 0 0 1 215 145 V540 A65 65 0 1 1 145 540Z"/>
     </clipPath>
 
+    <linearGradient id="smoothRed" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff4d57"/>
+      <stop offset="45%" stop-color="#ef233c"/>
+      <stop offset="100%" stop-color="#c1121f"/>
+    </linearGradient>
   </defs>
 
+  <!-- Header -->
   <text id="title"
         x="200"
-        y="40"
+        y="42"
         text-anchor="middle"
-        font-size="27">
+        font-size="28"
+        font-weight="700">
     Fundraising Goal
   </text>
 
   <text id="goal"
-        x="180"
-        y="88"
+        x="200"
+        y="78"
         text-anchor="middle"
-        font-size="25">
-    —
+        font-size="20">
+    Goal: $50,000
   </text>
 
-  <path d="M140 550 V140 A40 40 0 0 1 220 140 V550 A73 73 0 1 1 140 550Z"
-        fill="#f8f8f8"
-        stroke="#222"
-        stroke-width="10"/>
+  <!-- Thermometer body -->
+  <path d="M145 540 V145 A35 35 0 0 1 215 145 V540 A65 65 0 1 1 145 540Z"
+        fill="rgba(255,255,255,0.14)"
+        stroke="#ffffff"
+        stroke-width="8"/>
 
-  <g clip-path="url(#tube)">
-
-    <rect id="fill"
-          x="100"
-          y="560"
-          width="160"
+  <!-- Fill clipped to thermometer shape -->
+  <g clip-path="url(#tubeClip)">
+    <rect id="fillRect"
+          x="110"
+          y="540"
+          width="140"
           height="0"
-          fill="url(#red)"/>
+          fill="url(#smoothRed)"/>
 
-    <circle id="bulb"
+    <rect id="fillNeck"
+          x="145"
+          y="540"
+          width="70"
+          height="45"
+          fill="url(#smoothRed)"/>
+
+    <circle id="fillBulb"
             cx="180"
-            cy="610"
-            r="65"
-            fill="#ed151e"/>
-
-    <rect x="140"
-          y="550"
-          width="80"
-          height="65"
-          fill="url(#red)"/>
-
+            cy="605"
+            r="58"
+            fill="url(#smoothRed)"/>
   </g>
 
-  <g id="ticks"
-     stroke="#fff"
-     stroke-width="4">
-  </g>
+  <!-- Tick marks -->
+  <g id="ticks"></g>
+  <g id="labels"></g>
 
-  <g id="labels"
-     font-size="20">
-  </g>
-
+  <!-- Bottom totals -->
   <text id="amount"
         x="200"
-        y="708"
-        font-size="39"
-        text-anchor="middle">
-    —
+        y="692"
+        text-anchor="middle"
+        font-size="38"
+        font-weight="700">
+    $0
   </text>
 
   <text id="percent"
         x="200"
-        y="740"
-        font-size="23"
-        text-anchor="middle">
+        y="730"
+        text-anchor="middle"
+        font-size="22"
+        font-weight="500">
     Connecting…
   </text>
 
 </svg>
-
 </main>
 
 <script>
-
 const API_URL = 'PASTE_APPS_SCRIPT_EXEC_URL_HERE';
 
 let bridgeWindow;
 let bridgeOrigin;
 let seq = 0;
-
 const pending = new Map();
 
 let readyResolve;
-
 const ready = new Promise(r => readyResolve = r);
 
 window.addEventListener('message', e => {
-
-  if (
-    !/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|google\.com)$/.test(e.origin)
-  ) return;
+  if (!/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|google\.com)$/.test(e.origin)) return;
 
   const d = e.data;
-
   if (!d) return;
 
   if (d.channel === 'thermo-ready' && !bridgeWindow) {
-
     bridgeWindow = e.source;
     bridgeOrigin = e.origin;
     readyResolve();
-
     return;
-
   }
 
   if (
@@ -195,58 +181,41 @@ window.addEventListener('message', e => {
   ) return;
 
   const p = pending.get(d.id);
-
   if (!p) return;
 
   pending.delete(d.id);
-
   clearTimeout(p.timer);
 
-  d.ok
-    ? p.resolve(d.value)
-    : p.reject(new Error(d.value));
-
+  d.ok ? p.resolve(d.value) : p.reject(new Error(d.value));
 });
 
 function call(method, args) {
-
   return new Promise((resolve, reject) => {
-
     const id = ++seq;
 
     const timer = setTimeout(() => {
-
       pending.delete(id);
-
       reject(new Error('Connection timed out.'));
-
     }, 20000);
 
     pending.set(id, { resolve, reject, timer });
 
     ready.then(() => {
-
       if (pending.has(id)) {
-
         bridgeWindow.postMessage({
           channel: 'thermo-request',
           id,
           method,
           args
         }, bridgeOrigin);
-
       }
-
     });
-
   });
-
 }
 
 const google = {
   script: {
     get run() {
-
       let ok = () => {};
       let fail = () => {};
 
@@ -261,30 +230,19 @@ const google = {
         }
       };
 
-      for (const m of [
-        'getState',
-        'unlock',
-        'updateState'
-      ]) {
-
-        chain[m] = (...args) =>
-          call(m, args).then(ok, fail);
-
+      for (const m of ['getState', 'unlock', 'updateState']) {
+        chain[m] = (...args) => call(m, args).then(ok, fail);
       }
 
       return chain;
-
     }
   }
 };
 
 const frame = document.createElement('iframe');
-
 frame.style.cssText =
   'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0';
-
 frame.setAttribute('aria-hidden', 'true');
-
 frame.tabIndex = -1;
 
 if (API_URL.startsWith('https://script.google.com/')) {
@@ -292,11 +250,9 @@ if (API_URL.startsWith('https://script.google.com/')) {
 }
 
 document.body.append(frame);
-
 </script>
 
 <script>
-
 const el = id => document.getElementById(id);
 
 const money = n => new Intl.NumberFormat('en-US', {
@@ -307,91 +263,117 @@ const money = n => new Intl.NumberFormat('en-US', {
 
 let revision = -1;
 
+// Fixed visual scale per your request
+const DISPLAY_MAX = 50000;
+
+// Geometry
+const tubeBottom = 540;
+const tubeTop = 120;
+const fillTravel = tubeBottom - tubeTop;
+
+function createSvg(tag) {
+  return document.createElementNS('http://www.w3.org/2000/svg', tag);
+}
+
+function renderScale() {
+  const ticks = el('ticks');
+  const labels = el('labels');
+
+  ticks.replaceChildren();
+  labels.replaceChildren();
+
+  for (let value = 0; value <= DISPLAY_MAX; value += 5000) {
+    const ratio = value / DISPLAY_MAX;
+    const y = tubeBottom - (ratio * fillTravel);
+
+    const isMajor = value % 10000 === 0 && value !== 0;
+    const isZero = value === 0;
+
+    const line = createSvg('line');
+    line.setAttribute('x1', isMajor ? 225 : 230);
+    line.setAttribute('x2', 248);
+    line.setAttribute('y1', y);
+    line.setAttribute('y2', y);
+    line.setAttribute('stroke', '#ffffff');
+    line.setAttribute('stroke-width', isMajor ? '4' : '2.5');
+    line.setAttribute('stroke-linecap', 'round');
+    ticks.appendChild(line);
+
+    if (isMajor) {
+      const text = createSvg('text');
+      text.setAttribute('x', 258);
+      text.setAttribute('y', y + 6);
+      text.setAttribute('font-size', '18');
+      text.setAttribute('font-weight', '600');
+      text.setAttribute('text-anchor', 'start');
+      text.textContent = money(value);
+      labels.appendChild(text);
+    }
+
+    if (isZero) {
+      const zeroText = createSvg('text');
+      zeroText.setAttribute('x', 258);
+      zeroText.setAttribute('y', y + 6);
+      zeroText.setAttribute('font-size', '18');
+      zeroText.setAttribute('font-weight', '600');
+      zeroText.setAttribute('text-anchor', 'start');
+      zeroText.textContent = '$0';
+      labels.appendChild(zeroText);
+    }
+  }
+}
+
+function fitTitle(text) {
+  const len = Math.max(text.length, 1);
+
+  let size = 28;
+  if (len > 18) size = 24;
+  if (len > 24) size = 20;
+  if (len > 32) size = 17;
+
+  el('title').setAttribute('font-size', size);
+}
+
 function draw(s) {
-
   if (s.revision === revision) return;
-
   revision = s.revision;
 
-  const p = s.amount / s.goal;
+  const displayRatio = Math.max(0, Math.min(1, s.amount / DISPLAY_MAX));
+  const fillHeight = fillTravel * displayRatio;
+  const fillY = tubeBottom - fillHeight;
 
-  const h = 420 * Math.min(1, Math.max(0, p));
-
-  el('fill').setAttribute('y', 550 - h);
-  el('fill').setAttribute('height', h + 12);
+  el('fillRect').setAttribute('y', fillY);
+  el('fillRect').setAttribute('height', fillHeight + 65);
 
   el('title').textContent = s.title;
-
-  el('title').setAttribute(
-    'font-size',
-    Math.min(27, 600 / s.title.length)
-  );
+  fitTitle(s.title);
 
   el('goal').textContent = 'Goal: ' + money(s.goal);
   el('amount').textContent = money(s.amount);
 
+  const percentOfGoal = s.goal > 0 ? (s.amount / s.goal) * 100 : 0;
   el('percent').textContent =
-    (p * 100).toFixed(1).replace(/\.0$/, '') +
-    ' % raised';
+    percentOfGoal.toFixed(1).replace(/\.0$/, '') + '% raised';
 
-  el('ticks').replaceChildren();
-  el('labels').replaceChildren();
-
-  for (let i = 0; i <= 4; i++) {
-
-    const y = 550 - i * 105;
-
-    const l = document.createElementNS(
-      'http://www.w3.org/2000/svg',
-      'line'
-    );
-
-    l.setAttribute('x1', 225);
-    l.setAttribute('x2', 245);
-    l.setAttribute('y1', y);
-    l.setAttribute('y2', y);
-    l.setAttribute('stroke', '#222');
-    l.setAttribute('stroke-width', '4');
-
-    el('ticks').append(l);
-
-    const t = document.createElementNS(
-      'http://www.w3.org/2000/svg',
-      'text'
-    );
-
-    t.setAttribute('x', 252);
-    t.setAttribute('y', y + 7);
-
-    t.textContent = money(s.goal * i / 4);
-
-    el('labels').append(t);
-
+  if (s.amount >= DISPLAY_MAX) {
+    el('percent').textContent += ' • thermometer full';
   }
-
 }
 
 function poll() {
-
   google.script.run
-
     .withSuccessHandler(s => {
-
       draw(s);
       setTimeout(poll, 3000);
-
     })
-
     .withFailureHandler(() => {
       setTimeout(poll, 5000);
     })
-
     .getState();
-
 }
 
+renderScale();
 poll();
-
 </script>
 
 </body>
