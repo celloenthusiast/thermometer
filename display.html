@@ -7,7 +7,7 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
 
 <style>
 * {
@@ -44,106 +44,89 @@ svg {
 
 text {
   fill: #ffffff;
-  font-weight: 600;
+  font-family: 'Poppins', Arial, sans-serif;
 }
 
-#fillRect,
-#fillBulb,
-#fillNeck {
-  transition:
-    y 1s ease,
-    height 1s ease,
-    cy 1s ease,
-    r 1s ease;
+#fillRect {
+  transition: y 900ms ease, height 900ms ease;
 }
 </style>
 </head>
 
 <body>
 <main>
-<svg viewBox="0 0 400 760"
+<svg viewBox="0 0 400 820"
      xmlns="http://www.w3.org/2000/svg"
      aria-label="Fundraising thermometer">
 
   <defs>
     <clipPath id="tubeClip">
-      <path d="M145 540 V145 A35 35 0 0 1 215 145 V540 A65 65 0 1 1 145 540Z"/>
+      <path d="M145 560 V145 A35 35 0 0 1 215 145 V560 A65 65 0 1 1 145 560Z"/>
     </clipPath>
 
     <linearGradient id="smoothRed" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ff4d57"/>
-      <stop offset="45%" stop-color="#ef233c"/>
-      <stop offset="100%" stop-color="#c1121f"/>
+      <stop offset="0%" stop-color="#ff5a66"/>
+      <stop offset="50%" stop-color="#ff2340"/>
+      <stop offset="100%" stop-color="#c3001d"/>
     </linearGradient>
   </defs>
 
   <!-- Header -->
   <text id="title"
         x="200"
-        y="42"
+        y="40"
         text-anchor="middle"
         font-size="28"
-        font-weight="700">
+        font-weight="800">
     Fundraising Goal
   </text>
 
   <text id="goal"
         x="200"
-        y="78"
+        y="77"
         text-anchor="middle"
-        font-size="20">
+        font-size="20"
+        font-weight="700">
     Goal: $50,000
   </text>
 
-  <!-- Thermometer body -->
-  <path d="M145 540 V145 A35 35 0 0 1 215 145 V540 A65 65 0 1 1 145 540Z"
-        fill="rgba(255,255,255,0.14)"
-        stroke="#ffffff"
-        stroke-width="8"/>
-
-  <!-- Fill clipped to thermometer shape -->
+  <!-- Red fill FIRST so it sits behind the outline -->
   <g clip-path="url(#tubeClip)">
     <rect id="fillRect"
           x="110"
-          y="540"
+          y="560"
           width="140"
           height="0"
           fill="url(#smoothRed)"/>
-
-    <rect id="fillNeck"
-          x="145"
-          y="540"
-          width="70"
-          height="45"
-          fill="url(#smoothRed)"/>
-
-    <circle id="fillBulb"
-            cx="180"
-            cy="605"
-            r="58"
-            fill="url(#smoothRed)"/>
   </g>
+
+  <!-- White outline on top -->
+  <path d="M145 560 V145 A35 35 0 0 1 215 145 V560 A65 65 0 1 1 145 560Z"
+        fill="rgba(255,255,255,0.14)"
+        stroke="#ffffff"
+        stroke-width="8"
+        stroke-linejoin="round"/>
 
   <!-- Tick marks -->
   <g id="ticks"></g>
   <g id="labels"></g>
 
-  <!-- Bottom totals -->
+  <!-- Bottom totals centered under the bulb -->
   <text id="amount"
-        x="200"
-        y="692"
+        x="180"
+        y="760"
         text-anchor="middle"
-        font-size="38"
-        font-weight="700">
+        font-size="39"
+        font-weight="800">
     $0
   </text>
 
   <text id="percent"
-        x="200"
-        y="730"
+        x="180"
+        y="792"
         text-anchor="middle"
-        font-size="22"
-        font-weight="500">
+        font-size="18"
+        font-weight="600">
     Connecting…
   </text>
 
@@ -151,7 +134,7 @@ text {
 </main>
 
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbwAgM_QwfFqI8mD0GIW7ADzG2Vl8tvrvxbzdWSX58r6cirynysyne7Tjnc6CG6i1eUtNw/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwutOZp5GTkF82XQ8ZiZlIfuHiuCqgMlt-1asbBtYWfovodzQQVOVV4VaJiQDiB7VnIzQ/exec';
 
 let bridgeWindow;
 let bridgeOrigin;
@@ -262,12 +245,10 @@ const money = n => new Intl.NumberFormat('en-US', {
 }).format(n);
 
 let revision = -1;
-
-// Fixed visual scale per your request
 const DISPLAY_MAX = 50000;
 
-// Geometry
-const tubeBottom = 540;
+// Geometry for thermometer fill
+const tubeBottom = 560;
 const tubeTop = 120;
 const fillTravel = tubeBottom - tubeTop;
 
@@ -290,7 +271,7 @@ function renderScale() {
     const isZero = value === 0;
 
     const line = createSvg('line');
-    line.setAttribute('x1', isMajor ? 225 : 230);
+    line.setAttribute('x1', isMajor ? 225 : 231);
     line.setAttribute('x2', 248);
     line.setAttribute('y1', y);
     line.setAttribute('y2', y);
@@ -299,26 +280,15 @@ function renderScale() {
     line.setAttribute('stroke-linecap', 'round');
     ticks.appendChild(line);
 
-    if (isMajor) {
+    if (isMajor || isZero) {
       const text = createSvg('text');
       text.setAttribute('x', 258);
       text.setAttribute('y', y + 6);
       text.setAttribute('font-size', '18');
-      text.setAttribute('font-weight', '600');
+      text.setAttribute('font-weight', '700');
       text.setAttribute('text-anchor', 'start');
-      text.textContent = money(value);
+      text.textContent = isZero ? '$0' : money(value);
       labels.appendChild(text);
-    }
-
-    if (isZero) {
-      const zeroText = createSvg('text');
-      zeroText.setAttribute('x', 258);
-      zeroText.setAttribute('y', y + 6);
-      zeroText.setAttribute('font-size', '18');
-      zeroText.setAttribute('font-weight', '600');
-      zeroText.setAttribute('text-anchor', 'start');
-      zeroText.textContent = '$0';
-      labels.appendChild(zeroText);
     }
   }
 }
@@ -343,7 +313,7 @@ function draw(s) {
   const fillY = tubeBottom - fillHeight;
 
   el('fillRect').setAttribute('y', fillY);
-  el('fillRect').setAttribute('height', fillHeight + 65);
+  el('fillRect').setAttribute('height', fillHeight + 75);
 
   el('title').textContent = s.title;
   fitTitle(s.title);
